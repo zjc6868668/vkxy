@@ -2,8 +2,16 @@
 set -euo pipefail
 mkdir -p logs
 exec > >(tee logs/smoke.log) 2>&1
-sudo apt-get update -qq
-sudo apt-get install -y -qq xvfb xauth mesa-vulkan-drivers vulkan-tools flite1-dev
+# The simulator needs only Ubuntu packages. Do not wait on unrelated runner repositories.
+apt_options=(-o Acquire::Retries=2 -o Acquire::http::Timeout=15 -o Acquire::https::Timeout=15)
+if [[ -s /etc/apt/sources.list.d/ubuntu.sources ]]; then
+    apt_options+=(-o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=-)
+fi
+echo "Refreshing Ubuntu indexes for Mesa and Xvfb"
+sudo timeout -k 15s 120s apt-get "${apt_options[@]}" update
+echo "Installing software Vulkan and virtual display"
+sudo timeout -k 15s 180s apt-get "${apt_options[@]}" install -y --no-install-recommends xvfb xauth mesa-vulkan-drivers vulkan-tools flite1-dev
+echo "Starting Vulkan client check"
 java -version
 export XDG_RUNTIME_DIR="$(mktemp -d)"
 export SDL_AUDIODRIVER=dummy
