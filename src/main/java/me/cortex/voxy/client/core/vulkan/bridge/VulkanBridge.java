@@ -40,7 +40,7 @@ import java.nio.LongBuffer;
 import java.util.Objects;
 
 /**
- * Isolated bridge to Minecraft 26.3's RenderPearl Vulkan backend.
+ * Isolated bridge to Minecraft 26.4's RenderPearl Vulkan backend.
  * All Mojang private / internal Vulkan class interactions must remain encapsulated here.
  */
 public final class VulkanBridge {
@@ -100,7 +100,16 @@ public final class VulkanBridge {
     private VulkanBridge(FrontendGpuDevice frontendDevice, VulkanDevice vulkanDevice) {
         this.frontendDevice = Objects.requireNonNull(frontendDevice, "frontendDevice");
         this.vulkanDevice = Objects.requireNonNull(vulkanDevice, "vulkanDevice");
-        ensureTransientCommandPool();
+        var caps = vulkanDevice.vkDevice().getCapabilities();
+        if (!caps.VK_KHR_push_descriptor || !caps.VK_KHR_dynamic_rendering) {
+            throw new IllegalStateException("VKXY needs dynamic rendering and push descriptors enabled on the Vulkan device");
+        }
+        try {
+            ensureTransientCommandPool();
+        } catch (RuntimeException | Error failure) {
+            releasePools();
+            throw failure;
+        }
     }
 
     public static boolean isVulkanDevice(GpuDevice device) {
@@ -223,9 +232,8 @@ public final class VulkanBridge {
         int idx = Math.floorMod(frameIndex, FRAMES_IN_FLIGHT);
         long fence = this.transientFences[idx];
         // Wait for fence from previous cycle of this frame index (already signaled after 1 frame)
-        VK12.vkWaitForFences(this.vulkanDevice.vkDevice(), fence, true, 1_000_000_000L);
-        VK12.vkResetFences(this.vulkanDevice.vkDevice(), fence);
-        VK12.vkResetCommandPool(this.vulkanDevice.vkDevice(), this.transientCommandPools[idx], 0);
+        checkResult(VK12.vkWaitForFences(getDevice(), fence, true, 10_000_000_000L), "wait for transient frame");
+        checkResult(VK12.vkResetCommandPool(getDevice(), this.transientCommandPools[idx], 0), "reset transient pool");
 
         VkCommandBuffer cb = this.transientCommandBuffers[idx];
         try (MemoryStack stack = MemoryStack.stackPush()) {
@@ -238,6 +246,10 @@ public final class VulkanBridge {
             }
             return cb;
         }
+    }
+
+    private static void checkResult(int result, String action) {
+        if (result != VK12.VK_SUCCESS) throw new IllegalStateException("VKXY failed to " + action + " (VkResult " + result + ")");
     }
 
     public void endAndSubmitTransientCommandBuffer(VkCommandBuffer cb, int frameIndex) {
@@ -253,11 +265,10 @@ public final class VulkanBridge {
             cbInfo.commandBuffer(cb);
             submitInfo.pCommandBufferInfos(cbInfo);
 
-            org.lwjgl.vulkan.KHRSynchronization2.vkQueueSubmit2KHR(
-                    this.vulkanDevice.graphicsQueue().vkQueue(),
-                    submitInfo,
-                    this.transientFences[idx]
-            );
+            checkResult(VK12.vkResetFences(getDevice(), this.transientFences[idx]), "reset transient fence");
+            checkResult(org.lwjgl.vulkan.KHRSynchronization2.vkQueueSubmit2KHR(
+                    this.vulkanDevice.graphicsQueue().vkQueue(), submitInfo, this.transientFences[idx]),
+                    "submit transient frame");
         }
     }
 
@@ -362,6 +373,11 @@ public final class VulkanBridge {
 
     public void destroy() {
         waitIdle();
+        releasePools();
+        if (INSTANCE == this) INSTANCE = null;
+    }
+
+    private void releasePools() {
         for (int i = 0; i < FRAMES_IN_FLIGHT; i++) {
             if (this.transientFences[i] != 0) {
                 VK12.vkDestroyFence(this.vulkanDevice.vkDevice(), this.transientFences[i], null);

@@ -3,6 +3,7 @@ package me.cortex.voxy.client.iris;
 import me.cortex.voxy.client.config.VoxyConfig;
 import me.cortex.voxy.client.core.IVoxyRenderSystemHolder;
 import net.irisshaders.iris.gl.uniform.UniformHolder;
+import me.cortex.voxy.client.core.vulkan.pipeline.VulkanRenderSystem;
 import org.joml.Matrix4f;
 import org.joml.Matrix4fc;
 
@@ -18,6 +19,9 @@ public class VoxyUniforms {
         if (vrs == null) {
             return new Matrix4f();
         }
+        if (vrs instanceof VulkanRenderSystem vk) {
+            return new Matrix4f(vk.getVulkanViewport().MVP);
+        }
         return new Matrix4f(vrs.getViewport().MVP);
     }
 
@@ -26,6 +30,9 @@ public class VoxyUniforms {
         if (vrs == null) {
             return new Matrix4f();
         }
+        if (vrs instanceof VulkanRenderSystem vk) {
+            return new Matrix4f(vk.getVulkanViewport().modelView);
+        }
         return new Matrix4f(vrs.getViewport().modelView);
     }
 
@@ -33,6 +40,9 @@ public class VoxyUniforms {
         var vrs = IVoxyRenderSystemHolder.getNullable();
         if (vrs == null) {
             return new Matrix4f();
+        }
+        if (vrs instanceof VulkanRenderSystem vk) {
+            return new Matrix4f(vk.getVulkanViewport().projection);
         }
         var mat = vrs.getViewport().projection;
         if (mat == null) {

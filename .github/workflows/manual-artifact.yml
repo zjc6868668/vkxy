@@ -1,32 +1,38 @@
 name: manual-artifact
-
-on: [ workflow_dispatch ]
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
 jobs:
   build:
+    if: github.repository == 'zjc6868668/vkxy' && github.ref == 'refs/heads/mc26.4-vulkan'
     runs-on: ubuntu-latest
-
+    timeout-minutes: 40
     steps:
-      - name: Checkout sources
-        uses: actions/checkout@v4
-
-      - name: Setup Java
-        uses: actions/setup-java@v4
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 25
-
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
+          java-version: '26'
+      - uses: gradle/actions/setup-gradle@v4
         with:
-          cache-disabled: true
-          cache-cleanup: always
-
-      - name: Gradle build
-        run: ./gradlew build
-
-      - name: Upload artifact
-        uses: actions/upload-artifact@v7
+          cache-read-only: false
+      - name: Build, test and inspect the production JAR
+        run: bash ci/build.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
         with:
-          name: voxy-artifacts
-          path: build/libs/*.jar
-          archive: false
+          name: diagnostics-${{ github.sha }}-${{ github.run_attempt }}
+          path: |
+            logs/
+            build/reports/tests/
+            build/reports/problems/
+          retention-days: 5
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vkxy-private-${{ github.sha }}-${{ github.run_attempt }}
+          path: delivery/*.cms
+          if-no-files-found: error
+          retention-days: 3

@@ -1,32 +1,40 @@
-name: check-does-build
-
-on: [ push ]
+name: VKXY 26.4 Vulkan
+on:
+  push:
+    branches: [mc26.4-vulkan]
+  workflow_dispatch:
+permissions:
+  contents: read
 jobs:
   build:
+    if: github.repository == 'zjc6868668/vkxy' && github.ref == 'refs/heads/mc26.4-vulkan'
     runs-on: ubuntu-latest
-
+    timeout-minutes: 40
     steps:
-      - name: Checkout sources
-        uses: actions/checkout@v4
-
-      - name: Setup Java
-        uses: actions/setup-java@v4
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 25
-
-      - name: Loom Cache
-        uses: actions/cache@v4
-        with:
-          path: "**/.gradle/loom-cache"
-          key: "${{ runner.os }}-gradle-${{ hashFiles('**/libs.versions.*', '**/*.gradle*', '**/gradle-wrapper.properties') }}"
-          restore-keys: "${{ runner.os }}-gradle-"
-
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
+          java-version: '26'
+      - uses: gradle/actions/setup-gradle@v4
         with:
           cache-read-only: false
-          cache-cleanup: never
-
-      - name: Gradle build
-        run: ./gradlew -I init.gradle build
+      - name: Build, test and inspect the production JAR
+        run: bash ci/build.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: diagnostics-${{ github.sha }}-${{ github.run_attempt }}
+          path: |
+            logs/
+            build/reports/tests/
+            build/reports/problems/
+          retention-days: 5
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vkxy-private-${{ github.sha }}-${{ github.run_attempt }}
+          path: delivery/*.cms
+          if-no-files-found: error
+          retention-days: 3

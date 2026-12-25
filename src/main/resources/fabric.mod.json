@@ -6,13 +6,12 @@
     "commit": "${commit}",
     "buildtime": "${buildtime}"
   },
-  "name": "Voxy",
+  "name": "VKXY (Voxy Vulkan)",
   "description": "Far distance rendering mod utilising LoDs",
   "authors": [
     "Cortex"
   ],
-  "contact": {
-  },
+  "contact": {},
   "license": "All-Rights-Reserved",
   "icon": "assets/voxy/icon.png",
   "environment": "*",
@@ -38,12 +37,18 @@
     "common.voxy.mixins.json"
   ],
   "depends": {
-    "minecraft": "${allowed_mc_version}",
-    "fabricloader": ">=0.14.22",
-    "fabric-api": ">=0.91.1"
+    "minecraft": "=${mc}",
+    "java": ">=26",
+    "fabricloader": ">=${loader}",
+    "fabric-api": ">=${fabric}",
+    "sodium": "=0.9.4"
   },
   "breaks": {
-    "voxyworldgenv2": "=2.2.2"
+    "voxyworldgenv2": "=2.2.2",
+    "iris": [
+      "<1.12.5",
+      ">1.12.5"
+    ]
   },
   "accessWidener": "voxy.accesswidener"
 }

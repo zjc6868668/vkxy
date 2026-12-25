@@ -1,0 +1,10 @@
+# VKXY for Minecraft 26.4
+
+- Base: [zimya/vkxy vulkan](https://github.com/zimya/vkxy/commit/48e9a5c902c8bbeff53cacc0e0e7196a64506929).
+- Destination: zjc6868668/vkxy, mc26.4-vulkan. First port batch. Build pending. See Actions for the commit SHA and logs.
+- References: [Voxy PR 799](https://github.com/MCRcortex/voxy/pull/799) at 2e4bfa315eb78556c1c1ba6404daa986362f7d38 for general 26.4, GL and Iris API changes, excluding the forced OpenGL fallback. [Voxyrium PR 11](https://github.com/vistaero/Voxyrium/pull/11) at 14bc962ac96b97a0666a5cc541a8e2826ae31188 for feature negotiation and dependency mapping. Retain VKXY's own traversal, culling, SSAO and terrain passes.
+- Prepared: world identity and seed handling, fog and render callbacks, fluid meshing and atlas access, debug registry, commands, OSHI, GL state, Iris frame uniforms and sampler bindings, Vulkan feature requests, fence and submission checks, allocation cleanup, strict shader tests, CI and JAR checks. Remote servers without a known biome seed may get a new cache.
+- Targets pending verification: MC 26.4, Loader 0.20.1, FAPI 0.169.3+26.4, Sodium 0.9.4, Iris 1.12.5 (Modrinth nBF8yX1c), JDK 26, Loom 1.19.7, Gradle 9.8.0. Retain both macOS native architectures. Confirm game-provided LWJGL/VMA/shaderc/Vulkan libraries.
+- Static checks only: mixin source paths, shader paths, workflow YAML, shell syntax, Mach-O parser fixtures and encrypted transport round trip. No compilation, shader execution, client launch, or macOS test yet.
+- Next: confirm fork origin and branch base, enable Actions, push patch, read full logs, inspect RenderPearl private members and injection descriptors against resolved jars. Verify Iris-enabled and shader-pack paths separately. Validate actual artifacts and test both Mac architectures before claiming compatibility.
+- LICENSE.md prohibits redistribution. No public plaintext JAR or Release. The CI certificate is public. Only the recipient holds the key, outside git. Rotate the certificate before building if the recipient key is unavailable.

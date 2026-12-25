@@ -9,6 +9,7 @@ import java.util.Map;
 
 public class VulkanShaderCompileTest {
     public static void main(String[] args) {
+        int failures = 0;
         System.out.println("Testing prep.comp...");
         String prepSrc = ShaderLoader.parse("voxy:lod/gl46/prep.comp");
         ByteBuffer spvPrep = VulkanSpirvCompiler.compile("prep.comp", prepSrc, VulkanSpirvCompiler.STAGE_COMPUTE, Map.of("VULKAN_INDIRECT", "1"));
@@ -38,6 +39,8 @@ public class VulkanShaderCompileTest {
             ByteBuffer spvVert = VulkanSpirvCompiler.compile("quads3.vert", vertSrc, VulkanSpirvCompiler.STAGE_VERTEX, vertDefines);
             System.out.println("quads3.vert compiled successfully! Bytes: " + spvVert.remaining());
         } catch (Exception e) {
+            failures++;
+            e.printStackTrace();
             System.err.println("quads3.vert failed: " + e.getMessage());
         }
 
@@ -49,10 +52,13 @@ public class VulkanShaderCompileTest {
         fragSrc = fragSrc.replace("layout(binding = 2) uniform sampler2D depthTex;", "layout(binding = 8) uniform sampler2D depthTex;");
         Map<String, String> fragDefines = new HashMap<>();
         fragDefines.put("LIGHTING_SAMPLER_BINDING", "7");
+        fragDefines.put("USE_REVERSE_Z", "1");
         try {
             ByteBuffer spvFrag = VulkanSpirvCompiler.compile("quads.frag", fragSrc, VulkanSpirvCompiler.STAGE_FRAGMENT, fragDefines);
             System.out.println("quads.frag compiled successfully! Bytes: " + spvFrag.remaining());
         } catch (Exception e) {
+            failures++;
+            e.printStackTrace();
             System.err.println("quads.frag failed: " + e.getMessage());
         }
 
@@ -63,6 +69,8 @@ public class VulkanShaderCompileTest {
             ByteBuffer spvTransFrag = VulkanSpirvCompiler.compile("quads.frag", fragSrc, VulkanSpirvCompiler.STAGE_FRAGMENT, transFragDefines);
             System.out.println("translucent quads.frag compiled successfully! Bytes: " + spvTransFrag.remaining());
         } catch (Exception e) {
+            failures++;
+            e.printStackTrace();
             System.err.println("translucent quads.frag failed: " + e.getMessage());
         }
 
@@ -74,6 +82,8 @@ public class VulkanShaderCompileTest {
             ByteBuffer spvSimple = VulkanSpirvCompiler.compile("simple.comp", simpleSrc, VulkanSpirvCompiler.STAGE_COMPUTE, simpleDefines);
             System.out.println("simple.comp compiled successfully! Bytes: " + spvSimple.remaining());
         } catch (Exception e) {
+            failures++;
+            e.printStackTrace();
             System.err.println("simple.comp failed: " + e.getMessage());
         }
 
@@ -87,6 +97,8 @@ public class VulkanShaderCompileTest {
             ByteBuffer spvTrans = VulkanSpirvCompiler.compile("buildtranslucents.comp", buildTransSrc, VulkanSpirvCompiler.STAGE_COMPUTE, transDefines);
             System.out.println("buildtranslucents.comp compiled successfully! Bytes: " + spvTrans.remaining());
         } catch (Exception e) {
+            failures++;
+            e.printStackTrace();
             System.err.println("buildtranslucents.comp failed: " + e.getMessage());
         }
 
@@ -96,6 +108,8 @@ public class VulkanShaderCompileTest {
             ByteBuffer spvSsaoVert = VulkanSpirvCompiler.compile("ssao_fullscreen.vert", ssaoVertSrc, VulkanSpirvCompiler.STAGE_VERTEX, Map.of());
             System.out.println("ssao_fullscreen.vert compiled successfully! Bytes: " + spvSsaoVert.remaining());
         } catch (Exception e) {
+            failures++;
+            e.printStackTrace();
             System.err.println("ssao_fullscreen.vert failed: " + e.getMessage());
         }
 
@@ -105,6 +119,8 @@ public class VulkanShaderCompileTest {
             ByteBuffer spvSsaoFrag = VulkanSpirvCompiler.compile("ssao_raster.frag", ssaoFragSrc, VulkanSpirvCompiler.STAGE_FRAGMENT, Map.of());
             System.out.println("ssao_raster.frag compiled successfully! Bytes: " + spvSsaoFrag.remaining());
         } catch (Exception e) {
+            failures++;
+            e.printStackTrace();
             System.err.println("ssao_raster.frag failed: " + e.getMessage());
         }
 
@@ -114,6 +130,8 @@ public class VulkanShaderCompileTest {
             ByteBuffer spvHiz0 = VulkanSpirvCompiler.compile("hiz_level0.comp", hizLevel0Src, VulkanSpirvCompiler.STAGE_COMPUTE, Map.of());
             System.out.println("hiz_level0.comp compiled successfully! Bytes: " + spvHiz0.remaining());
         } catch (Exception e) {
+            failures++;
+            e.printStackTrace();
             System.err.println("hiz_level0.comp failed: " + e.getMessage());
             e.printStackTrace();
         }
@@ -124,6 +142,8 @@ public class VulkanShaderCompileTest {
             ByteBuffer spvHizDown = VulkanSpirvCompiler.compile("hiz_downsample.comp", hizDownsampleSrc, VulkanSpirvCompiler.STAGE_COMPUTE, Map.of());
             System.out.println("hiz_downsample.comp compiled successfully! Bytes: " + spvHizDown.remaining());
         } catch (Exception e) {
+            failures++;
+            e.printStackTrace();
             System.err.println("hiz_downsample.comp failed: " + e.getMessage());
             e.printStackTrace();
         }
@@ -134,6 +154,8 @@ public class VulkanShaderCompileTest {
             ByteBuffer spvCull = VulkanSpirvCompiler.compile("cull_hiz.comp", cullHizSrc, VulkanSpirvCompiler.STAGE_COMPUTE, Map.of());
             System.out.println("cull_hiz.comp compiled successfully! Bytes: " + spvCull.remaining());
         } catch (Exception e) {
+            failures++;
+            e.printStackTrace();
             System.err.println("cull_hiz.comp failed: " + e.getMessage());
             e.printStackTrace();
         }
@@ -172,5 +194,6 @@ public class VulkanShaderCompileTest {
         String skirtSrc = ShaderLoader.parse("voxy:vulkan/traversal/skirt_mask.comp");
         ByteBuffer spvSkirt = VulkanSpirvCompiler.compile("skirt_mask.comp", skirtSrc, VulkanSpirvCompiler.STAGE_COMPUTE, Map.of("SKIRT_HASH_MASK", "524287u"));
         System.out.println("skirt_mask.comp compiled successfully! Bytes: " + spvSkirt.remaining());
+        if (failures != 0) throw new AssertionError(failures + " shader compilation failures");
     }
 }

@@ -85,94 +85,12 @@ def gitCommitHash = { ->
 
 def buildtime = {System.currentTimeSeconds()}
 
-def findSodiumVersion() {
-    var sodium_entry = (Map.Entry<String,String>)project.properties.find {it.key.contains("sodium_version")}
-    var props = sodium_entry.key.split("\\.");
-    var key = props.last();
-    props = props[0..props.size()-1];
-    String version_str;
-    boolean modrinth_version = key.endsWith("_modrinth");
-    if (modrinth_version) {
-        version_str = (sodium_entry.value=~/[^-]*-([^-]*-?[^-]*)-.*/)[0][1];
-    } else {
-        version_str = sodium_entry.value.split("\\+")[0];
-    }
-    return [props, modrinth_version, sodium_entry.value, version_str];
-}
-
 processResources {
-    String sodium_versions;
-    {
-        StringBuilder sodium_versions_builder = new StringBuilder("[");
-        var vers = [*project.properties.getOrDefault("sodium_extra_allows", "").split(" ")];
-        for (String ver : vers) {
-            if (!ver.isBlank()) {
-                sodium_versions_builder.append("\"=").append(ver).append("\", ");
-            }
-        }
-
-        var (props, _, _2, sodium_version) = findSodiumVersion();
-        var expectExact = props.contains("exact");
-
-        if (expectExact) {
-            sodium_versions_builder.append("\"=").append(sodium_version).append("\"");
-        } else {
-            sodium_version = sodium_version.split("-")[0]
-            sodium_versions_builder.append("\">=").append(sodium_version).append("- <=").append(sodium_version).append("\"")
-        }
-        sodium_versions_builder.append("]");
-        sodium_versions = sodium_versions_builder.toString();
-    }
-    String allowed_mc_version;
-    {
-        allowed_mc_version = project.properties.minecraft_version.split("-")[0];
-        allowed_mc_version = "[\">=" + allowed_mc_version + "- <=" + allowed_mc_version + "\", \"~" + allowed_mc_version + "\"]";
-    }
-
-    var time = buildtime()
-    var hash = gitCommitHash()
-    var version = project.version
-
-    def props = ["version": version, "commit": hash, "buildtime": time, "allowed_sodium_versions": sodium_versions, "allowed_mc_version": allowed_mc_version]
-
-    for (var prop : props) {
-        String value = prop.value;
-        if (!(value==~/^ *((['"\[{].*)|([0-9]*$))/)) {
-            value = "\"$value\"";
-        }
-        props[prop.key] = value
-    }
-
-    inputs.properties(props);
-    filesMatching("fabric.mod.json") {
-        filter {line->line.replace("\"\${","\${").replace("}\"", "}")};
-        expand(props);
-    }
-}
-
-
-var dummySodiumProviderGenerator = tasks.register("dummySodiumProviderGenerator", Jar) {
-    destinationDirectory.set(processIncludeJars.outputDirectory);
-    archiveFileName.set("dummyprovider.jar");
-    dependsOn(processIncludeJars)
-
-    var (_, _1, _2, sodium_version) = findSodiumVersion();
-    var props = ["sodium_version":sodium_version];
-
-    inputs.properties(props);
-    from("dummyprovider.fabric.mod.json") {
-        rename("dummyprovider.", "");
-        expand(props)
-    }
-}
-/*
-jar {
-    dependsOn(dummySodiumProviderGenerator)
-    from(dummySodiumProviderGenerator)
-}*/
-
-jar {
-    dependsOn(dummySodiumProviderGenerator)
+    def props = [version: project.version, commit: gitCommitHash(), buildtime: buildtime(),
+                 mc: project.minecraft_version, loader: project.loader_version,
+                 fabric: project.fabric_api_version.split('\\+')[0]]
+    inputs.properties(props)
+    filesMatching("fabric.mod.json") { expand(props) }
 }
 
 //GL-only mixins that don't compile/apply on 26.3 (RenderPearl); kept in the tree until the Vulkan port replaces them
@@ -189,7 +107,7 @@ loom {
         client {
             programArgs "--graphicsBackend", "vulkan"
         }
-        // ./gradlew runTestWorld : launches 26.3, auto joins the voxy_test world, runs automated test & screenshots
+        // ./gradlew runTestWorld : launches 26.4, auto joins the voxy_test world, runs automated test & screenshots
         testWorld {
             client()
             ideConfigGenerated(false)
@@ -273,14 +191,8 @@ dependencies {
 
     implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}";
 
-    {
-        var (_, mr, ver, _2) = findSodiumVersion()
-        if (mr) {
-            compileOnly "maven.modrinth:sodium:${ver}"
-        } else {
-            compileOnly "net.caffeinemc:sodium-fabric:${ver}"
-        }
-    }
+    implementation "maven.modrinth:sodium:${project.sodium_version_modrinth}"
+    runtimeOnly "maven.modrinth:iris:${project.iris_version}"
 
     //implementation("maven.modrinth:lithium:mc26.1.2-0.24.2-fabric")
 
@@ -319,6 +231,7 @@ tasks.withType(JavaCompile).configureEach {
     it.options.encoding = "UTF-8"
     it.options.release = targetJavaVersion
     it.options.deprecation = true
+    it.options.compilerArgs.addAll(["-Xmaxerrs", "1000"])
 }
 
 java {
@@ -336,7 +249,7 @@ java {
 }
 
 jar {
-    from("LICENSE") {
+    from("LICENSE.md") {
         rename { "${it}_${project.archives_base_name}"}
     }
 }
@@ -394,7 +307,7 @@ jar {
     }
 }
 
-project.ext.lwjglVersion = "3.4.1"
+project.ext.lwjglVersion = "3.4.3"
 project.ext.lwjglNatives = "natives-windows"
 
 repositories {
@@ -405,9 +318,11 @@ repositories {
 dependencies {
     implementation platform("org.lwjgl:lwjgl-bom:$lwjglVersion")
 
-    implementation "org.lwjgl:lwjgl:unsafe"
-    include(implementation "org.lwjgl:lwjgl-lmdb:unsafe")
-    include(implementation "org.lwjgl:lwjgl-zstd:unsafe")
+    implementation "org.lwjgl:lwjgl"
+    // RenderPearl supplies the renderer libraries. Use matching shaderc natives in the CI test JVM.
+    testRuntimeOnly "org.lwjgl:lwjgl-shaderc:$lwjglVersion:natives-linux"
+    include(implementation "org.lwjgl:lwjgl-lmdb")
+    include(implementation "org.lwjgl:lwjgl-zstd")
     runtimeOnly "org.lwjgl:lwjgl:$lwjglVersion:natives-windows"
     runtimeOnly "org.lwjgl:lwjgl:$lwjglVersion:natives-linux"
     runtimeOnly "org.lwjgl:lwjgl:$lwjglVersion:natives-macos"
@@ -457,6 +372,7 @@ test {
 }
 
 task runShaderTest(type: JavaExec) {
+    dependsOn testClasses
     classpath = sourceSets.test.runtimeClasspath
     mainClass = 'me.cortex.voxy.VulkanShaderCompileTest'
 }

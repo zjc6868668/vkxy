@@ -1,6 +1,6 @@
 package me.cortex.voxy.client.mixin.minecraft;
 
-import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
+import com.llamalad7.mixinextras.sugar.Local;
 import com.mojang.renderpearl.api.commands.RenderPass;
 import me.cortex.voxy.client.VoxyClientInstance;
 import me.cortex.voxy.client.config.VoxyConfig;
@@ -15,9 +15,6 @@ import me.cortex.voxy.common.world.WorldEngine;
 import me.cortex.voxy.commonImpl.VoxyCommon;
 import me.cortex.voxy.commonImpl.WorldIdentifier;
 import net.minecraft.client.renderer.LevelRenderer;
-import net.minecraft.client.renderer.chunk.ChunkSectionsToRender;
-import net.minecraft.client.renderer.feature.FeatureRenderDispatcher;
-import com.mojang.blaze3d.framegraph.FrameGraphBuilder;
 import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
@@ -108,34 +105,28 @@ public abstract class MixinLevelRenderer implements IVoxyRenderSystemHolder {
     }
 
     @Inject(method = "addMainPass", at = @At("HEAD"))
-    private void voxy$onAddMainPass(FrameGraphBuilder frame, FeatureRenderDispatcher.PreparedFrame featureFrame,
-                                    GpuBufferSlice terrainFog, ChunkSectionsToRender chunkSectionsToRender,
-                                    boolean consistentDepthRequired, CallbackInfo ci) {
+    private void voxy$onAddMainPass(CallbackInfo ci) {
         if (this.renderer != null) {
             this.renderer.onFrameStart();
         }
     }
 
     @Inject(method = "executeSolid", at = @At("TAIL"))
-    private void voxy$onExecuteSolid(ChunkSectionsToRender chunkSectionsToRender,
-                                     FeatureRenderDispatcher.PreparedFrame featureFrame,
-                                     RenderPass renderPass, CallbackInfo ci) {
+    private void voxy$onExecuteSolid(CallbackInfo ci, @Local(argsOnly = true) RenderPass renderPass) {
         if (this.renderer != null) {
             this.renderer.renderOpaque(renderPass);
         }
     }
 
     @Inject(method = "executeClassicTransparency", at = @At("TAIL"))
-    private void voxy$onExecuteClassicTransparency(ChunkSectionsToRender chunkSectionsToRender,
-                                                   FeatureRenderDispatcher.PreparedFrame featureFrame,
-                                                   RenderPass renderPass, CallbackInfo ci) {
+    private void voxy$onExecuteClassicTransparency(CallbackInfo ci, @Local(argsOnly = true) RenderPass renderPass) {
         if (this.renderer != null) {
             this.renderer.renderTranslucent(renderPass);
         }
     }
 
     @Inject(method = "executeOutline", at = @At("HEAD"))
-    private void voxy$onExecuteOutline(FeatureRenderDispatcher.PreparedFrame featureFrame, CallbackInfo ci) {
+    private void voxy$onExecuteOutline(CallbackInfo ci) {
         if (this.renderer != null) {
             this.renderer.buildHiZPyramid();
             this.renderer.renderSSAO();

@@ -54,6 +54,10 @@ public class VulkanRenderSystem implements IVoxyRenderSystem {
     private final VulkanSectionGeometryData geometryData;
     private final VulkanGeometryManager geometryManager;
     private final VulkanSectionRenderer sectionRenderer;
+
+    public VulkanViewport getVulkanViewport() {
+        return this.sectionRenderer.getViewport();
+    }
     private final VulkanSSAO ssao;
     private final SectionUpdateRouter router;
     private final NodeManager nodeManager;
