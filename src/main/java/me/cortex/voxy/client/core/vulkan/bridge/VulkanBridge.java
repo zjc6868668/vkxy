@@ -101,8 +101,8 @@ public final class VulkanBridge {
         this.frontendDevice = Objects.requireNonNull(frontendDevice, "frontendDevice");
         this.vulkanDevice = Objects.requireNonNull(vulkanDevice, "vulkanDevice");
         var caps = vulkanDevice.vkDevice().getCapabilities();
-        if (!caps.VK_KHR_push_descriptor || !caps.VK_KHR_dynamic_rendering) {
-            throw new IllegalStateException("VKXY needs dynamic rendering and push descriptors enabled on the Vulkan device");
+        if (!caps.VK_KHR_push_descriptor) {
+            throw new IllegalStateException("VKXY needs push descriptors enabled on the Vulkan device");
         }
         try {
             ensureTransientCommandPool();

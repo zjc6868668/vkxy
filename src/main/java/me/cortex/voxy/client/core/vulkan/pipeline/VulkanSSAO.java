@@ -20,7 +20,7 @@ import java.util.Map;
 
 /**
  * Screen-Space Ambient Occlusion (SSAO) post-processing pass for Vulkan.
- * Implements Photon/Voxy's SSAO algorithm directly in Vulkan via dynamic rendering
+ * Implements Photon/Voxy's SSAO algorithm directly in Vulkan using RenderPearl render passes
  * and multiplicative blending onto the scene color target.
  */
 public class VulkanSSAO {
@@ -28,7 +28,6 @@ public class VulkanSSAO {
     public static final int FRAMES_IN_FLIGHT = VulkanBridge.FRAMES_IN_FLIGHT;
 
     private final VulkanBridge bridge;
-    private final int colorFormat;
     private final VulkanBuffer[] uniformBuffers = new VulkanBuffer[FRAMES_IN_FLIGHT];
     private int activeFrameIndex = 0;
 
@@ -36,9 +35,8 @@ public class VulkanSSAO {
     private long pipelineLayout;
     private long pipeline;
 
-    public VulkanSSAO(VulkanBridge bridge, int colorFormat) {
+    public VulkanSSAO(VulkanBridge bridge) {
         this.bridge = bridge;
-        this.colorFormat = colorFormat;
         for (int i = 0; i < FRAMES_IN_FLIGHT; i++) {
             this.uniformBuffers[i] = VulkanBuffer.createHostVisible(bridge, UNIFORM_BUFFER_SIZE, VK12.VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT);
         }
@@ -99,7 +97,7 @@ public class VulkanSSAO {
             MemoryUtil.memFree(fragSpv);
 
             // 4. Create Graphics Pipeline with Multiplicative Blending
-            this.pipeline = createGraphicsPipeline(vertModule, fragModule, this.colorFormat, stack);
+            this.pipeline = createGraphicsPipeline(vertModule, fragModule, stack);
 
             VK12.vkDestroyShaderModule(this.bridge.getDevice(), vertModule, null);
             VK12.vkDestroyShaderModule(this.bridge.getDevice(), fragModule, null);
@@ -120,7 +118,7 @@ public class VulkanSSAO {
         return pModule.get(0);
     }
 
-    private long createGraphicsPipeline(long vertModule, long fragModule, int colorFormat, MemoryStack stack) {
+    private long createGraphicsPipeline(long vertModule, long fragModule, MemoryStack stack) {
         VkPipelineShaderStageCreateInfo.Buffer stages = VkPipelineShaderStageCreateInfo.calloc(2, stack);
         stages.get(0).sType(VK12.VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO)
                 .stage(VK12.VK_SHADER_STAGE_VERTEX_BIT)
@@ -180,16 +178,14 @@ public class VulkanSSAO {
                 .sType(VK12.VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO)
                 .pDynamicStates(dynamicStates);
 
-        // Dynamic rendering: only color attachment, no depth attachment
-        IntBuffer colorFormats = stack.ints(colorFormat);
-        VkPipelineRenderingCreateInfoKHR renderingInfo = VkPipelineRenderingCreateInfoKHR.calloc(stack)
-                .sType(KHRDynamicRendering.VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO_KHR)
-                .pColorAttachmentFormats(colorFormats)
-                .depthAttachmentFormat(0);
+        // RenderPearl 26.4 records these draws inside a VkRenderPass, so build a compatible pipeline.
+        // The device owns the cached handle and destroys it at shutdown.
+        long renderPass = this.bridge.getVulkanDevice().renderpassCache()
+                .getRenderPass(net.minecraft.client.renderer.RenderPassLayouts.COLOR_ONLY);
 
         VkGraphicsPipelineCreateInfo.Buffer pipelineInfo = VkGraphicsPipelineCreateInfo.calloc(1, stack)
                 .sType(VK12.VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO)
-                .pNext(renderingInfo)
+                .renderPass(renderPass)
                 .pStages(stages)
                 .pVertexInputState(vertexInput)
                 .pInputAssemblyState(inputAssembly)

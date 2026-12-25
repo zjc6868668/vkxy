@@ -40,7 +40,6 @@ jobs:
           retention-days: 3
       - name: Probe Fabric launch with Mesa software Vulkan
         id: smoke
-        continue-on-error: true
         run: bash ci/smoke.sh
       - name: Record launch outcome separately
         if: always()

@@ -83,6 +83,15 @@ public class VoxyClient implements ClientModInitializer {
         if (Boolean.getBoolean("vkxy.smoke") && FabricLoader.getInstance().isDevelopmentEnvironment()) {
             net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(client -> {
                 Logger.info("VKXY_SMOKE_CLIENT_STARTED");
+                var bridge = me.cortex.voxy.client.core.vulkan.bridge.VulkanBridge.instance();
+                var terrain = new me.cortex.voxy.client.core.vulkan.pipeline.VulkanTerrainPipeline(bridge);
+                try {
+                    var ssao = new me.cortex.voxy.client.core.vulkan.pipeline.VulkanSSAO(bridge);
+                    ssao.free();
+                } finally {
+                    terrain.free();
+                }
+                Logger.info("VKXY_SMOKE_PIPELINES_CREATED");
                 client.stop();
             });
         }

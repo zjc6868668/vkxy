@@ -36,6 +36,10 @@ public class VulkanBuffer implements AutoCloseable {
 
             VmaAllocationCreateInfo allocInfo = VmaAllocationCreateInfo.calloc(stack);
             allocInfo.usage(vmaUsage);
+            // AUTO allocations used for CPU readback and upload must opt into host mapping in VMA.
+            if ((vmaRequiredFlags & VK12.VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT) != 0) {
+                allocInfo.flags(Vma.VMA_ALLOCATION_CREATE_HOST_ACCESS_RANDOM_BIT);
+            }
             if (vmaRequiredFlags != 0) {
                 allocInfo.requiredFlags(vmaRequiredFlags);
             }
@@ -60,7 +64,7 @@ public class VulkanBuffer implements AutoCloseable {
                 | VK12.VK_BUFFER_USAGE_TRANSFER_DST_BIT
                 | VK12.VK_BUFFER_USAGE_TRANSFER_SRC_BIT
                 | VK12.VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT;
-        return new VulkanBuffer(size, usage, 8, 0, 0); // 8 = VMA_MEMORY_USAGE_AUTO
+        return new VulkanBuffer(size, usage, Vma.VMA_MEMORY_USAGE_AUTO, 0, 0);
     }
 
     public static VulkanBuffer createDeviceStorage(VulkanBridge bridge, long size, int extraUsage) {
@@ -70,7 +74,7 @@ public class VulkanBuffer implements AutoCloseable {
                 | VK12.VK_BUFFER_USAGE_TRANSFER_SRC_BIT
                 | VK12.VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT
                 | extraUsage;
-        return new VulkanBuffer(size, usage, 8, 0, 0);
+        return new VulkanBuffer(size, usage, Vma.VMA_MEMORY_USAGE_AUTO, 0, 0);
     }
 
     public static VulkanBuffer createHostVisible(long size, int usage) {
@@ -78,7 +82,7 @@ public class VulkanBuffer implements AutoCloseable {
                 | VK12.VK_BUFFER_USAGE_TRANSFER_SRC_BIT
                 | VK12.VK_BUFFER_USAGE_TRANSFER_DST_BIT;
         int required = VK12.VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK12.VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
-        return new VulkanBuffer(size, fullUsage, 8, required, 0);
+        return new VulkanBuffer(size, fullUsage, Vma.VMA_MEMORY_USAGE_AUTO, required, 0);
     }
 
     public void invalidate(long offset, long size) {
@@ -162,8 +166,10 @@ public class VulkanBuffer implements AutoCloseable {
             unmap();
             long buf = this.vkBuffer;
             long alloc = this.allocation;
-            VulkanBridge.instance().queueForDestroy(() -> {
-                Vma.vmaDestroyBuffer(VulkanBridge.instance().getVmaAllocator(), buf, alloc);
+            var bridge = VulkanBridge.instance();
+            long allocator = bridge.getVmaAllocator();
+            bridge.queueForDestroy(() -> {
+                Vma.vmaDestroyBuffer(allocator, buf, alloc);
             });
         }
     }

@@ -2,8 +2,7 @@ package me.cortex.voxy.client.core.vulkan.pipeline;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.commands.RenderPass;
-import com.mojang.renderpearl.api.pipeline.RenderPassLayout;
-import com.mojang.renderpearl.api.GpuFormat;
+import net.minecraft.client.renderer.RenderPassLayouts;
 import java.util.Optional;
 import com.mojang.renderpearl.api.textures.GpuSampler;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
@@ -55,7 +54,6 @@ public class VulkanRenderSystem implements IVoxyRenderSystem {
     private final ModelBakerySubsystem modelService;
     private final VulkanSectionGeometryData geometryData;
     private final VulkanGeometryManager geometryManager;
-    private static final RenderPassLayout SSAO_LAYOUT = RenderPassLayout.simple("VKXY SSAO", GpuFormat.RGBA8_UNORM);
     private final VulkanSectionRenderer sectionRenderer;
 
     public VulkanViewport getVulkanViewport() {
@@ -84,16 +82,21 @@ public class VulkanRenderSystem implements IVoxyRenderSystem {
         Logger.info("Creating Vulkan render system on " + this.bridge.getDevice().toString());
 
         int maxSections = 1 << 19; // 524,288 sections
-        long geometryCapacity = 1536L * 1024 * 1024; // 1.5GB geometry buffer for distant LoDs and zoom
+        // One descriptor spans the entire geometry arena. Never exceed the device's SSBO range.
+        long geometryCapacity;
+        try (var stack = org.lwjgl.system.MemoryStack.stackPush()) {
+            var properties = org.lwjgl.vulkan.VkPhysicalDeviceProperties.malloc(stack);
+            VK12.vkGetPhysicalDeviceProperties(this.bridge.getDevice().getPhysicalDevice(), properties);
+            long maxRange = Integer.toUnsignedLong(properties.limits().maxStorageBufferRange());
+            geometryCapacity = Math.min(1536L * 1024 * 1024, maxRange) & ~1023L;
+        }
 
         this.modelStore = new VulkanModelStore(this.bridge);
         this.geometryData = new VulkanSectionGeometryData(this.bridge, maxSections, geometryCapacity);
         this.geometryManager = new VulkanGeometryManager(this.geometryData);
 
-        // VK_FORMAT_R8G8B8A8_UNORM (37), VK_FORMAT_D32_SFLOAT (126)
-        this.sectionRenderer = new VulkanSectionRenderer(this.bridge, this.modelStore, this.geometryData,
-                VK12.VK_FORMAT_R8G8B8A8_UNORM, VK12.VK_FORMAT_D32_SFLOAT);
-        this.ssao = new VulkanSSAO(this.bridge, VK12.VK_FORMAT_R8G8B8A8_UNORM);
+        this.sectionRenderer = new VulkanSectionRenderer(this.bridge, this.modelStore, this.geometryData);
+        this.ssao = new VulkanSSAO(this.bridge);
 
         this.modelService = new ModelBakerySubsystem(world.getMapper(), this.modelStore);
         this.renderGen = new RenderGenerationService(world, this.modelService, sm, false);
@@ -371,7 +374,7 @@ public class VulkanRenderSystem implements IVoxyRenderSystem {
         int height = mainTarget.height;
 
         try (RenderPass renderPass = RenderSystem.getDevice().createCommandEncoder()
-                .createRenderPass(() -> "Voxy SSAO", SSAO_LAYOUT, colorView, Optional.empty())) {
+                .createRenderPass(() -> "Voxy SSAO", RenderPassLayouts.COLOR_ONLY, colorView, Optional.empty())) {
             VkCommandBuffer cb = this.bridge.getRenderPassCommandBuffer(renderPass);
             long vkDepthView = this.bridge.getVkImageView(depthView);
             GpuSampler sampler = RenderSystem.getSamplerCache().getClampToEdge(com.mojang.renderpearl.api.textures.FilterMode.NEAREST);

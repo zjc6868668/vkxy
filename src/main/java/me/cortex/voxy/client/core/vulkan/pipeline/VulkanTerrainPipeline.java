@@ -22,7 +22,7 @@ public class VulkanTerrainPipeline {
     private final long opaquePipeline;
     private final long translucentPipeline;
 
-    public VulkanTerrainPipeline(VulkanBridge bridge, int colorFormat, int depthFormat) {
+    public VulkanTerrainPipeline(VulkanBridge bridge) {
         this.bridge = bridge;
 
         try (MemoryStack stack = MemoryStack.stackPush()) {
@@ -144,8 +144,8 @@ public class VulkanTerrainPipeline {
             MemoryUtil.memFree(transFragSpv);
 
             // 4. Create Graphics Pipelines
-            this.opaquePipeline = createGraphicsPipeline(vertModule, opaqueFragModule, colorFormat, depthFormat, false, stack);
-            this.translucentPipeline = createGraphicsPipeline(vertModule, transFragModule, colorFormat, depthFormat, true, stack);
+            this.opaquePipeline = createGraphicsPipeline(vertModule, opaqueFragModule, false, stack);
+            this.translucentPipeline = createGraphicsPipeline(vertModule, transFragModule, true, stack);
 
             // Shader modules can be destroyed after pipeline creation
             VK12.vkDestroyShaderModule(bridge.getDevice(), vertModule, null);
@@ -168,7 +168,7 @@ public class VulkanTerrainPipeline {
         return pModule.get(0);
     }
 
-    private long createGraphicsPipeline(long vertModule, long fragModule, int colorFormat, int depthFormat, boolean translucent, MemoryStack stack) {
+    private long createGraphicsPipeline(long vertModule, long fragModule, boolean translucent, MemoryStack stack) {
         VkPipelineShaderStageCreateInfo.Buffer stages = VkPipelineShaderStageCreateInfo.calloc(2, stack);
         stages.get(0).sType(VK12.VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO)
                 .stage(VK12.VK_SHADER_STAGE_VERTEX_BIT)
@@ -238,16 +238,14 @@ public class VulkanTerrainPipeline {
                 .sType(VK12.VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO)
                 .pDynamicStates(dynamicStates);
 
-        // Dynamic rendering create info
-        IntBuffer colorFormats = stack.ints(colorFormat);
-        VkPipelineRenderingCreateInfoKHR renderingInfo = VkPipelineRenderingCreateInfoKHR.calloc(stack)
-                .sType(KHRDynamicRendering.VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO_KHR)
-                .pColorAttachmentFormats(colorFormats)
-                .depthAttachmentFormat(depthFormat);
+        // RenderPearl 26.4 records these draws inside a VkRenderPass, so build a compatible pipeline.
+        // The device owns the cached handle and destroys it at shutdown.
+        long renderPass = this.bridge.getVulkanDevice().renderpassCache()
+                .getRenderPass(net.minecraft.client.renderer.RenderPassLayouts.COLOR_DEPTH);
 
         VkGraphicsPipelineCreateInfo.Buffer pipelineInfo = VkGraphicsPipelineCreateInfo.calloc(1, stack)
                 .sType(VK12.VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO)
-                .pNext(renderingInfo)
+                .renderPass(renderPass)
                 .pStages(stages)
                 .pVertexInputState(vertexInput)
                 .pInputAssemblyState(inputAssembly)

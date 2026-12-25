@@ -71,14 +71,12 @@ public class VulkanSectionRenderer {
 
     public VulkanSectionRenderer(VulkanBridge bridge,
                                  VulkanModelStore modelStore,
-                                 VulkanSectionGeometryData geometryData,
-                                 int colorFormat,
-                                 int depthFormat) {
+                                 VulkanSectionGeometryData geometryData) {
         this.bridge = bridge;
         this.modelStore = modelStore;
         this.geometryData = geometryData;
 
-        this.terrainPipeline = new VulkanTerrainPipeline(bridge, colorFormat, depthFormat);
+        this.terrainPipeline = new VulkanTerrainPipeline(bridge);
         this.culler = new VulkanComputeCuller(bridge);
         this.indexBuffer = VulkanIndexBuffer.getInstance(bridge);
         this.viewport = new VulkanViewport(bridge);

@@ -10,5 +10,6 @@ export ALSOFT_DRIVERS=null
 xvfb-run -a vulkaninfo --summary
 # Keep launch verification separate from package verification. A timeout is not a pass.
 timeout --kill-after=10s 240s xvfb-run -a -s "-screen 0 1280x720x24" ./gradlew --no-daemon --stacktrace --console=plain runClient -PvkxySmoke=true
-grep -F 'VKXY_SMOKE_CLIENT_STARTED' logs/smoke.log
-grep -F 'Initialized Vulkan backend via VulkanBridge' logs/smoke.log
+grep -F 'VKXY_SMOKE_CLIENT_STARTED' run/logs/latest.log
+grep -F 'VKXY_SMOKE_PIPELINES_CREATED' run/logs/latest.log
+grep -F 'Initialized Vulkan backend via VulkanBridge' run/logs/latest.log
