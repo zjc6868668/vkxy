@@ -36,3 +36,19 @@ jobs:
           path: delivery/*.cms
           if-no-files-found: error
           retention-days: 3
+      - name: Probe Fabric launch with Mesa software Vulkan
+        id: smoke
+        continue-on-error: true
+        run: bash ci/smoke.sh
+      - name: Record launch outcome separately
+        if: always()
+        run: echo 'Fabric launch probe = ${{ steps.smoke.outcome }}' >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7.0.2
+        if: always() && steps.smoke.outcome != 'skipped'
+        with:
+          name: launch-${{ github.sha }}-${{ github.run_attempt }}
+          path: |
+            logs/smoke.log
+            run/logs/latest.log
+            run/crash-reports/
+          retention-days: 3

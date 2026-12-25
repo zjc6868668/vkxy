@@ -80,6 +80,12 @@ public class VoxyClient implements ClientModInitializer {
     public void onInitializeClient() {
         DebugEntries.init();
         VoxyTestWorld.init();
+        if (Boolean.getBoolean("vkxy.smoke") && FabricLoader.getInstance().isDevelopmentEnvironment()) {
+            net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(client -> {
+                Logger.info("VKXY_SMOKE_CLIENT_STARTED");
+                client.stop();
+            });
+        }
 
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> {
             if (VoxyCommon.isAvailable()) {

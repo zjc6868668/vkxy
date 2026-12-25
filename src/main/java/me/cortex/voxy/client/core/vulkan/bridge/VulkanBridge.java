@@ -339,9 +339,10 @@ public final class VulkanBridge {
         throw new IllegalArgumentException("Sampler is not a VulkanGpuSampler: " + (sampler == null ? "null" : sampler.getClass().getName()));
     }
 
-    public long getPipelineHandle(CompiledRenderPipeline pipeline, boolean withDepth) {
+    public long getPipelineHandle(CompiledRenderPipeline pipeline) {
         if (pipeline instanceof FrontendRenderPipeline frp && frp.backendRenderPipeline() instanceof VulkanRenderPipeline vrp) {
-            return withDepth ? vrp.withDepthPipeline() : vrp.withoutDepthPipeline();
+            // In 26.4 the subpass is part of pipeline compilation.
+            return vrp.vkPipeline();
         }
         throw new IllegalArgumentException("Pipeline is not a VulkanRenderPipeline: " + (pipeline == null ? "null" : pipeline.getClass().getName()));
     }

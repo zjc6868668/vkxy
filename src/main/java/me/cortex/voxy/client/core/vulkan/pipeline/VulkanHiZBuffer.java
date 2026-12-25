@@ -159,6 +159,9 @@ public class VulkanHiZBuffer {
                 }
                 this.mipImageViews[i] = pView.get(0);
             }
+        } catch (RuntimeException | Error failure) {
+            destroyImageResources();
+            throw failure;
         }
 
         this.layoutInitialized = false;
@@ -189,7 +192,7 @@ public class VulkanHiZBuffer {
             alloc(srcWidth, srcHeight);
         }
 
-        // Barrier on scene depth attachment: flush late fragment test writes from tile cache to compute shader
+        // Both the Hi-Z compute pass and the subsequent SSAO fragment shader sample scene depth.
         if (depthImage != 0) {
             try (MemoryStack stack = MemoryStack.stackPush()) {
                 VkImageMemoryBarrier.Buffer depthBarrier = VkImageMemoryBarrier.calloc(1, stack)
@@ -210,8 +213,8 @@ public class VulkanHiZBuffer {
                         .dstAccessMask(VK12.VK_ACCESS_SHADER_READ_BIT);
 
                 VK12.vkCmdPipelineBarrier(cb,
-                        VK12.VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT | VK12.VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,
-                        VK12.VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
+                        VK12.VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT | VK12.VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT,
+                        VK12.VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT | VK12.VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT,
                         0, null, null, depthBarrier);
             }
         }
@@ -326,21 +329,29 @@ public class VulkanHiZBuffer {
     private void destroyImageResources() {
         this.isReady = false;
         this.layoutInitialized = false;
-        if (this.mipImageViews != null) {
-            for (long view : this.mipImageViews) {
-                if (view != 0) VK12.vkDestroyImageView(this.bridge.getVkDevice(), view, null);
+        if (this.vkImage == 0) return;
+
+        // Resize can occur after traversal recorded reads of the previous pyramid in this same frame.
+        // Keep the old handles alive until the owning RenderPearl submission retires.
+        var device = this.bridge.getVkDevice();
+        long allocator = this.bridge.getVmaAllocator();
+        long image = this.vkImage;
+        long allocation = this.vmaAllocation;
+        long fullView = this.fullImageView;
+        long[] mipViews = this.mipImageViews;
+        this.bridge.queueForDestroy(() -> {
+            if (mipViews != null) {
+                for (long view : mipViews) {
+                    if (view != 0) VK12.vkDestroyImageView(device, view, null);
+                }
             }
-            this.mipImageViews = null;
-        }
-        if (this.fullImageView != 0) {
-            VK12.vkDestroyImageView(this.bridge.getVkDevice(), this.fullImageView, null);
-            this.fullImageView = 0;
-        }
-        if (this.vkImage != 0) {
-            Vma.vmaDestroyImage(this.bridge.getVmaAllocator(), this.vkImage, this.vmaAllocation);
-            this.vkImage = 0;
-            this.vmaAllocation = 0;
-        }
+            if (fullView != 0) VK12.vkDestroyImageView(device, fullView, null);
+            Vma.vmaDestroyImage(allocator, image, allocation);
+        });
+        this.mipImageViews = null;
+        this.fullImageView = 0;
+        this.vkImage = 0;
+        this.vmaAllocation = 0;
     }
 
     public void free() {

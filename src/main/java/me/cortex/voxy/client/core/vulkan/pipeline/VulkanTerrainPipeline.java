@@ -355,7 +355,7 @@ public class VulkanTerrainPipeline {
             // 8: depth
             VkDescriptorImageInfo.Buffer depthImageInfo = VkDescriptorImageInfo.calloc(1, stack)
                     .sampler(depthSampler != 0 ? depthSampler : atlasSampler).imageView(depthView != 0 ? depthView : atlasView)
-                    .imageLayout(VK12.VK_IMAGE_LAYOUT_DEPTH_STENCIL_READ_ONLY_OPTIMAL);
+                    .imageLayout(VK12.VK_IMAGE_LAYOUT_GENERAL);
             writes.get(8).sType(VK12.VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET)
                     .dstBinding(8).descriptorCount(1).descriptorType(VK12.VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER)
                     .pImageInfo(depthImageInfo);

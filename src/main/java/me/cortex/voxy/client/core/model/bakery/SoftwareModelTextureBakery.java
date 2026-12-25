@@ -77,7 +77,7 @@ public class SoftwareModelTextureBakery {
                     com.mojang.renderpearl.api.buffers.GpuBuffer.USAGE_COPY_DST | com.mojang.renderpearl.api.buffers.GpuBuffer.USAGE_MAP_READ,
                     (long) width * height * 4)) {
                 var encoder = device.createCommandEncoder();
-                encoder.copyTextureToBuffer(tex, readbackBuffer, 0, () -> {}, targetMipLevel, 0, 0, width, height);
+                encoder.copyTextureToBuffer(tex, readbackBuffer, 0L, targetMipLevel, 0, 0, width, height);
                 encoder.submit();
                 var bridge = me.cortex.voxy.client.core.vulkan.bridge.VulkanBridge.getInstance();
                 bridge.waitIdle();

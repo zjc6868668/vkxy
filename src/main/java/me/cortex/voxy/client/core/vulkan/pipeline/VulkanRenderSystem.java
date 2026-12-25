@@ -2,7 +2,9 @@ package me.cortex.voxy.client.core.vulkan.pipeline;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.commands.RenderPass;
-import com.mojang.renderpearl.api.commands.RenderPassDescriptor;
+import com.mojang.renderpearl.api.pipeline.RenderPassLayout;
+import com.mojang.renderpearl.api.GpuFormat;
+import java.util.Optional;
 import com.mojang.renderpearl.api.textures.GpuSampler;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
@@ -53,6 +55,7 @@ public class VulkanRenderSystem implements IVoxyRenderSystem {
     private final ModelBakerySubsystem modelService;
     private final VulkanSectionGeometryData geometryData;
     private final VulkanGeometryManager geometryManager;
+    private static final RenderPassLayout SSAO_LAYOUT = RenderPassLayout.simple("VKXY SSAO", GpuFormat.RGBA8_UNORM);
     private final VulkanSectionRenderer sectionRenderer;
 
     public VulkanViewport getVulkanViewport() {
@@ -367,11 +370,8 @@ public class VulkanRenderSystem implements IVoxyRenderSystem {
         int width = mainTarget.width;
         int height = mainTarget.height;
 
-        RenderPassDescriptor descriptor = RenderPassDescriptor.builder(() -> "Voxy SSAO")
-                .withColorAttachment(colorView)
-                .build();
-
-        try (RenderPass renderPass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(descriptor)) {
+        try (RenderPass renderPass = RenderSystem.getDevice().createCommandEncoder()
+                .createRenderPass(() -> "Voxy SSAO", SSAO_LAYOUT, colorView, Optional.empty())) {
             VkCommandBuffer cb = this.bridge.getRenderPassCommandBuffer(renderPass);
             long vkDepthView = this.bridge.getVkImageView(depthView);
             GpuSampler sampler = RenderSystem.getSamplerCache().getClampToEdge(com.mojang.renderpearl.api.textures.FilterMode.NEAREST);
@@ -449,6 +449,7 @@ public class VulkanRenderSystem implements IVoxyRenderSystem {
         this.worldIn.getMapper().setBiomeCallback(null);
         this.worldIn.getMapper().setStateCallback(null);
         this.renderGen.shutdown();
+        this.bridge.waitIdle();
         this.modelService.shutdown();
         if (this.gpuTraverser != null) {
             this.gpuTraverser.free();
@@ -470,7 +471,6 @@ public class VulkanRenderSystem implements IVoxyRenderSystem {
         this.childChangesQueue.clear();
 
         this.worldIn.releaseRef();
-        this.bridge.waitIdle();
         Logger.info("Vulkan render system shutdown complete");
     }
 }

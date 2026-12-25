@@ -105,6 +105,7 @@ loom {
     runs {
         // Force the Vulkan RenderPearl backend (ignores the in-game preferredGraphicsBackend option)
         client {
+            if (project.hasProperty("vkxySmoke")) vmArg "-Dvkxy.smoke=true"
             programArgs "--graphicsBackend", "vulkan"
         }
         // ./gradlew runTestWorld : launches 26.4, auto joins the voxy_test world, runs automated test & screenshots
@@ -405,7 +406,12 @@ if (!isInGHA) {
 // Avoid shipping Mojang classes in diagnostics.
 tasks.register("inspectRenderApi") {
     doLast {
-        def names = ["com.mojang.renderpearl.frontend.FrontendGpuDevice",
+        def names = ["com.mojang.renderpearl.backend.vulkan.RenderPassCache",
+                     "com.mojang.renderpearl.api.pipeline.RenderPassLayout",
+                     'com.mojang.renderpearl.api.pipeline.RenderPassLayout$Subpass',
+                     "net.minecraft.client.renderer.RenderPassLayouts",
+                     "com.mojang.renderpearl.backend.opengl.GlBuffer",
+                     "com.mojang.renderpearl.frontend.FrontendGpuDevice",
                      "com.mojang.renderpearl.frontend.FrontendRenderPass",
                      "net.minecraft.client.renderer.LevelRenderer", "net.minecraft.client.renderer.GameRenderer",
                      "net.minecraft.client.renderer.extract.LevelExtractor",
