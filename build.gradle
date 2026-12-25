@@ -391,3 +391,32 @@ if (!isInGHA) {
         }
     }
 }*/
+
+// Record the resolved public and private signatures needed by VKXY's required mixins.
+// Avoid shipping Mojang classes in diagnostics.
+tasks.register("inspectRenderApi") {
+    doLast {
+        def names = ["com.mojang.renderpearl.frontend.FrontendGpuDevice",
+                     "com.mojang.renderpearl.frontend.FrontendRenderPass",
+                     "net.minecraft.client.renderer.LevelRenderer", "net.minecraft.client.renderer.GameRenderer",
+                     "net.minecraft.client.renderer.extract.LevelExtractor",
+                     "net.minecraft.client.renderer.fog.FogRenderer",
+                     "net.minecraft.client.Minecraft", "com.mojang.blaze3d.systems.RenderSystem"]
+        ["VulkanCommandEncoder", "VulkanDevice", "VulkanRenderPass", "VulkanGpuSampler",
+         "VulkanGpuTextureView", "VulkanRenderPipeline", "VulkanGpuTexture", "VulkanGpuBuffer"].each {
+            names.add("com.mojang.renderpearl.backend.vulkan." + it)
+        }
+        def cp = sourceSets.main.compileClasspath.asPath
+        def output = file("logs/render-api.txt")
+        output.parentFile.mkdirs()
+        output.withOutputStream { out ->
+            def result = providers.exec {
+                commandLine(["javap", "-p", "-s", "-classpath", cp] + names)
+                ignoreExitValue = true
+            }
+            out.write(result.standardOutput.asBytes.get())
+            out.write(result.standardError.asBytes.get())
+            if (result.result.get().exitValue != 0) logger.warn("Some 26.4 targets were not found. Inspect render-api.txt")
+        }
+    }
+}

@@ -4,7 +4,7 @@ mkdir -p logs delivery
 exec > >(tee logs/build.log) 2>&1
 echo "Commit: $GITHUB_SHA"
 java -version
-./gradlew --no-daemon --console=plain --stacktrace --continue -PincludeOtherArchs=true build runShaderTest
+./gradlew --no-daemon --console=plain --stacktrace --continue -PincludeOtherArchs=true inspectRenderApi build runShaderTest
 shopt -s nullglob
 jars=(build/libs/*.jar)
 if (( ${#jars[@]} != 1 )); then
