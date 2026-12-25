@@ -110,6 +110,7 @@ public class VulkanTerrainPipeline {
             // 3. Compile Shaders to SPIR-V
             String vertSrc = ShaderLoader.parse("voxy:lod/gl46/quads3.vert");
             Map<String, String> vertDefines = new HashMap<>();
+            vertDefines.put("VKXY_PORTABLE_QUADS", "1");
             vertDefines.put("gl_VertexID", "gl_VertexIndex");
             vertDefines.put("gl_BaseInstance", "gl_InstanceIndex");
             vertDefines.put("NO_SHADE_FACE_TINT", "1.0f");

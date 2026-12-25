@@ -34,6 +34,7 @@ grep -F 'VKXY_SMOKE_PIPELINES_CREATED' run/logs/latest.log
 grep -F 'Initialized Vulkan backend via VulkanBridge' run/logs/latest.log
 grep -F 'VKXY_SMOKE_JAR_TARGETS' run/logs/latest.log
 grep -F 'VKXY_SMOKE_STORAGE' run/logs/latest.log
+grep -F 'VKXY_SMOKE_MODEL_IDS_OK 65536' run/logs/latest.log
 grep -F 'VKXY_SMOKE_READBACK_OK' run/logs/latest.log
 sha256sum --check logs/SHA256SUMS
 cmp vkxy-mc26.4-vulkan-macos.jar run/mods/vkxy-mc26.4-vulkan-macos.jar

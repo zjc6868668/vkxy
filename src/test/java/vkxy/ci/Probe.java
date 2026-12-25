@@ -2,6 +2,8 @@ package vkxy.ci;
 
 import me.cortex.voxy.client.core.vulkan.bridge.VulkanBridge;
 import me.cortex.voxy.client.core.vulkan.compute.VulkanBuffer;
+import me.cortex.voxy.client.core.vulkan.compute.VulkanComputePipeline;
+import me.cortex.voxy.client.core.gl.shader.ShaderLoader;
 import me.cortex.voxy.client.core.vulkan.pipeline.VulkanComputeCuller;
 import me.cortex.voxy.client.core.vulkan.pipeline.VulkanHiZBuffer;
 import me.cortex.voxy.client.core.vulkan.pipeline.VulkanSSAO;
@@ -21,6 +23,47 @@ import static org.lwjgl.vulkan.VK12.*;
 public final class Probe implements ClientModInitializer {
     private boolean started;
     private int settledTicks;
+
+    private static void checkModelIds(VulkanBridge bridge) {
+        // Exercise the actual included GLSL across the 32-bit boundary, including nonzero flag bits.
+        String source = ShaderLoader.parse("voxy:lod/quad_format.glsl") + """
+
+                layout(local_size_x=64) in;
+                layout(std430, binding=0) readonly buffer Source { Quad packedQuads[]; };
+                layout(std430, binding=1) writeonly buffer Dest { uint decoded[]; };
+                void main() {
+                    uint id = gl_GlobalInvocationID.x;
+                    decoded[id] = extractStateId(packedQuads[id]);
+                }
+                """;
+        int count = 65536;
+        try (var stack = MemoryStack.stackPush();
+             var input = VulkanBuffer.createHostVisible(count * 8, 0);
+             var output = VulkanBuffer.createHostVisible(count * 4, 0);
+             var pipeline = new VulkanComputePipeline(bridge, "quad_decode.comp", source, java.util.Map.of(),
+                     new int[]{0,1}, new int[]{VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER})) {
+            long in = input.map(), out = output.map();
+            for (int i = 0; i < count; i++) {
+                MemoryUtil.memPutLong(in + 8L*i, (~(0xffffL << 26)) | ((long)i << 26));
+            }
+            var cb = bridge.beginTransientCommandBuffer();
+            pipeline.bind(cb);
+            pipeline.pushBuffers(cb, VulkanComputePipeline.BufferBinding.storage(0, input),
+                    VulkanComputePipeline.BufferBinding.storage(1, output));
+            pipeline.dispatch(cb, count / 64, 1, 1);
+            var barrier = VkMemoryBarrier.calloc(1, stack).sType$Default()
+                    .srcAccessMask(VK_ACCESS_SHADER_WRITE_BIT).dstAccessMask(VK_ACCESS_HOST_READ_BIT);
+            vkCmdPipelineBarrier(cb, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, VK_PIPELINE_STAGE_HOST_BIT,
+                    0, barrier, null, null);
+            bridge.endAndSubmitTransientCommandBuffer(cb);
+            bridge.waitIdle();
+            for (int i = 0; i < count; i++) {
+                int actual = MemoryUtil.memGetInt(out + 4L*i);
+                if (actual != i) throw new AssertionError("Quad ID " + i + " decoded as " + actual);
+            }
+        }
+        me.cortex.voxy.common.Logger.info("VKXY_SMOKE_MODEL_IDS_OK " + count);
+    }
 
     @Override public void onInitializeClient() {
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
@@ -47,6 +90,7 @@ public final class Probe implements ClientModInitializer {
             me.cortex.voxy.common.Logger.info("VKXY_SMOKE_STORAGE lmdb=" + org.lwjgl.util.lmdb.LMDB.mdb_strerror(0)
                     + " zstd=" + org.lwjgl.util.zstd.Zstd.ZSTD_versionNumber());
             var bridge = VulkanBridge.instance();
+            checkModelIds(bridge);
             var terrain = new VulkanTerrainPipeline(bridge);
             try {
                 new VulkanSSAO(bridge).free();

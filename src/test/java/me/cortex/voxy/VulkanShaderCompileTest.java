@@ -4,10 +4,27 @@ import me.cortex.voxy.client.core.gl.shader.ShaderLoader;
 import me.cortex.voxy.client.core.vulkan.compute.VulkanSpirvCompiler;
 
 import java.nio.ByteBuffer;
+import me.cortex.voxy.client.core.vulkan.pipeline.VulkanGpuTraverser;
 import java.util.HashMap;
 import java.util.Map;
 
 public class VulkanShaderCompileTest {
+    // SPIR-V 1.x: five header words, then length/opcode pairs and operands.
+    private static void checkPortableTerrain(ByteBuffer module) {
+        var words = module.duplicate().order(java.nio.ByteOrder.LITTLE_ENDIAN).asIntBuffer();
+        if (words.get(0) != 0x07230203) throw new AssertionError("Invalid SPIR-V");
+        for (int i = 5; i < words.limit();) {
+            int count = words.get(i) >>> 16;
+            int op = words.get(i) & 65535;
+            if (count == 0 || count > words.limit() - i) throw new AssertionError("Bad instruction");
+            if (op == 17 && (words.get(i+1) == 11 || words.get(i+1) == 12)) {
+                throw new AssertionError("Terrain shader requires Int64 or Int64Atomics");
+            }
+            i += count;
+        }
+        System.out.println("Terrain SPIR-V verified without Int64 or Int64Atomics");
+    }
+
     public static void main(String[] args) {
         int failures = 0;
         System.out.println("Testing prep.comp...");
@@ -28,6 +45,7 @@ public class VulkanShaderCompileTest {
         String vertSrc = ShaderLoader.parse("voxy:lod/gl46/quads3.vert");
         // For Vulkan, gl_VertexID is gl_VertexIndex, and gl_BaseInstance is gl_InstanceIndex
         Map<String, String> vertDefines = new HashMap<>();
+        vertDefines.put("VKXY_PORTABLE_QUADS", "1");
         vertDefines.put("gl_VertexID", "gl_VertexIndex");
         vertDefines.put("gl_BaseInstance", "gl_InstanceIndex");
         vertDefines.put("NO_SHADE_FACE_TINT", "1.0f");
@@ -37,6 +55,7 @@ public class VulkanShaderCompileTest {
         vertDefines.put("X_AXIS_FACE_TINT", "0.6f");
         try {
             ByteBuffer spvVert = VulkanSpirvCompiler.compile("quads3.vert", vertSrc, VulkanSpirvCompiler.STAGE_VERTEX, vertDefines);
+            checkPortableTerrain(spvVert);
             System.out.println("quads3.vert compiled successfully! Bytes: " + spvVert.remaining());
         } catch (Exception e) {
             failures++;
@@ -169,7 +188,7 @@ public class VulkanShaderCompileTest {
         travDefines.put("LOCAL_SIZE_BITS", "5");
         travDefines.put("MAX_REQUEST_QUEUE_SIZE", "50");
         travDefines.put("MAX_QUEUE_SIZE", "200000");
-        travDefines.put("SKIRT_HASH_MASK", "524287u");
+        travDefines.put("SKIRT_HASH_MASK", VulkanGpuTraverser.SKIRT_HASH_MASK + "u");
         travDefines.put("HIZ_BINDING", "0");
         travDefines.put("SCENE_UNIFORM_BINDING", "1");
         travDefines.put("REQUEST_QUEUE_BINDING", "2");
@@ -192,7 +211,7 @@ public class VulkanShaderCompileTest {
 
         System.out.println("Testing skirt_mask.comp...");
         String skirtSrc = ShaderLoader.parse("voxy:vulkan/traversal/skirt_mask.comp");
-        ByteBuffer spvSkirt = VulkanSpirvCompiler.compile("skirt_mask.comp", skirtSrc, VulkanSpirvCompiler.STAGE_COMPUTE, Map.of("SKIRT_HASH_MASK", "524287u"));
+        ByteBuffer spvSkirt = VulkanSpirvCompiler.compile("skirt_mask.comp", skirtSrc, VulkanSpirvCompiler.STAGE_COMPUTE, Map.of("SKIRT_HASH_MASK", VulkanGpuTraverser.SKIRT_HASH_MASK + "u"));
         System.out.println("skirt_mask.comp compiled successfully! Bytes: " + spvSkirt.remaining());
         if (failures != 0) throw new AssertionError(failures + " shader compilation failures");
     }

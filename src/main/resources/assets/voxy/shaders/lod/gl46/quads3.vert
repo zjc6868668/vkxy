@@ -1,8 +1,10 @@
 #version 460 core
+// A shaderc extension macro does not imply shaderInt64 is enabled on the Vulkan device.
+#ifndef VKXY_PORTABLE_QUADS
 #extension GL_ARB_gpu_shader_int64 : enable
-
 #ifdef GL_ARB_gpu_shader_int64
 #define QUAD_DATA_USE_64_BIT
+#endif
 #endif
 
 

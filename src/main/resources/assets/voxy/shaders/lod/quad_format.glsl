@@ -37,7 +37,7 @@ bool extractIsSkirt(uint64_t quad) {
 }
 
 #else
-//TODO: FIXME, ivec2 swaps around the data of the x and y cause its written in little endian
+// Each std430 ivec2 holds the low word first, followed by the high word.
 
 #define Quad ivec2
 
@@ -65,8 +65,8 @@ uint extractFace(ivec2 quad) {
 }
 
 uint extractStateId(ivec2 quad) {
-    //Eu32(quad, 20, 26);
-    return Eu32v(quad, 6, 26)|(Eu32v(quad, 14, 32)<<6);
+    // The model ID occupies exactly bits 26..41, matching the uint64_t path.
+    return Eu32v(quad, 6, 26)|(Eu32v(quad, 10, 32)<<6);
 }
 
 uint extractBiomeId(ivec2 quad) {
