@@ -308,9 +308,18 @@ jar {
 }
 
 project.ext.lwjglVersion = "3.4.3"
-project.ext.lwjglNatives = "natives-windows"
+
 
 repositories {
+    // Mojang's mirror has a partial classifier set. Resolve core + storage from one complete repository.
+    exclusiveContent {
+        forRepository { maven { name = "LWJGL Central"; url = "https://repo.maven.apache.org/maven2/" } }
+        filter {
+            includeModule("org.lwjgl", "lwjgl")
+            includeModule("org.lwjgl", "lwjgl-lmdb")
+            includeModule("org.lwjgl", "lwjgl-zstd")
+        }
+    }
     mavenCentral()
 }
 
