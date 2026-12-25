@@ -38,7 +38,7 @@
   ],
   "depends": {
     "minecraft": "=${mc}",
-    "java": ">=26",
+    "java": ">=25",
     "fabricloader": ">=${loader}",
     "fabric-api": ">=${fabric}",
     "sodium": "=0.9.4"

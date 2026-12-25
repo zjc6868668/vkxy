@@ -376,6 +376,7 @@ public final class VulkanBridge {
         waitIdle();
         releasePools();
         if (INSTANCE == this) INSTANCE = null;
+        Logger.info("VulkanBridge released transient pools and fences");
     }
 
     private void releasePools() {

@@ -37,6 +37,7 @@
     "sodium.MixinSodiumWorldRenderer",
     "sodium.MixinVisibleChunkCollector",
     "vulkan.MixinVulkanFeatureSets",
+    "vulkan.MixinVulkanDevice",
     "vulkan.AccessorFrontendGpuDevice",
     "vulkan.AccessorFrontendRenderPass",
     "vulkan.AccessorVulkanRenderPass",

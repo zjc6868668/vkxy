@@ -263,8 +263,9 @@ public class VulkanComputePipeline implements AutoCloseable {
             long pipe = this.pipeline;
             long pLayout = this.pipelineLayout;
             long dsLayout = this.descriptorSetLayout;
-            VulkanBridge.instance().queueForDestroy(() -> {
-                var dev = VulkanBridge.instance().getVkDevice();
+            var bridge = VulkanBridge.instance();
+            var dev = bridge.getVkDevice();
+            bridge.queueForDestroy(() -> {
                 VK12.vkDestroyPipeline(dev, pipe, null);
                 VK12.vkDestroyPipelineLayout(dev, pLayout, null);
                 VK12.vkDestroyDescriptorSetLayout(dev, dsLayout, null);

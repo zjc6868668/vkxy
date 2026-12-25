@@ -226,7 +226,8 @@ dependencies {
 }
 
 
-def targetJavaVersion = 26
+// Mojang 26.4 java-runtime-epsilon targets Java 25. CI builds with JDK 26 --release 25.
+def targetJavaVersion = 25
 tasks.withType(JavaCompile).configureEach {
     it.options.encoding = "UTF-8"
     it.options.release = targetJavaVersion
@@ -311,11 +312,10 @@ project.ext.lwjglVersion = "3.4.3"
 
 
 repositories {
-    // Mojang's mirror has a partial classifier set. Resolve core + storage from one complete repository.
+    // Resolve storage modules from Central. Leave the core and renderer on Mojang builds.
     exclusiveContent {
         forRepository { maven { name = "LWJGL Central"; url = "https://repo.maven.apache.org/maven2/" } }
         filter {
-            includeModule("org.lwjgl", "lwjgl")
             includeModule("org.lwjgl", "lwjgl-lmdb")
             includeModule("org.lwjgl", "lwjgl-zstd")
         }
@@ -325,29 +325,16 @@ repositories {
 
 
 dependencies {
-    implementation platform("org.lwjgl:lwjgl-bom:$lwjglVersion")
-
-    implementation "org.lwjgl:lwjgl"
-    // RenderPearl supplies the renderer libraries. Use matching shaderc natives in the CI test JVM.
-    testRuntimeOnly "org.lwjgl:lwjgl-shaderc:$lwjglVersion:natives-linux"
-    include(implementation "org.lwjgl:lwjgl-lmdb")
-    include(implementation "org.lwjgl:lwjgl-zstd")
-    runtimeOnly "org.lwjgl:lwjgl:$lwjglVersion:natives-windows"
-    runtimeOnly "org.lwjgl:lwjgl:$lwjglVersion:natives-linux"
-    runtimeOnly "org.lwjgl:lwjgl:$lwjglVersion:natives-macos"
-    runtimeOnly "org.lwjgl:lwjgl:$lwjglVersion:natives-macos-arm64"
-    include(runtimeOnly "org.lwjgl:lwjgl-lmdb:$lwjglVersion:natives-windows")
-    include(runtimeOnly "org.lwjgl:lwjgl-zstd:$lwjglVersion:natives-windows")
-    include(runtimeOnly "org.lwjgl:lwjgl-lmdb:$lwjglVersion:natives-linux")
-    include(runtimeOnly "org.lwjgl:lwjgl-zstd:$lwjglVersion:natives-linux")
-    include(runtimeOnly "org.lwjgl:lwjgl-lmdb:$lwjglVersion:natives-macos")
-    include(runtimeOnly "org.lwjgl:lwjgl-zstd:$lwjglVersion:natives-macos")
-    include(runtimeOnly "org.lwjgl:lwjgl-lmdb:$lwjglVersion:natives-macos-arm64")
-    include(runtimeOnly "org.lwjgl:lwjgl-zstd:$lwjglVersion:natives-macos-arm64")
-    if (INCLUDE_OTHER_ARCHS) {
-        runtimeOnly "org.lwjgl:lwjgl:$lwjglVersion:natives-linux-arm64"
-        include(runtimeOnly "org.lwjgl:lwjgl-lmdb:$lwjglVersion:natives-linux-arm64")
-        include(runtimeOnly "org.lwjgl:lwjgl-zstd:$lwjglVersion:natives-linux-arm64")
+    // Never replace the launcher's patched LWJGL with the standard BOM.
+    def platforms = ["windows", "linux", "macos", "macos-arm64"]
+    if (INCLUDE_OTHER_ARCHS) platforms.add("linux-arm64")
+    ["lwjgl-lmdb", "lwjgl-zstd"].each { module ->
+        def storage = implementation("org.lwjgl:${module}:${lwjglVersion}") { transitive = false }
+        include(storage)
+        platforms.each { arch ->
+            def nativeLib = runtimeOnly("org.lwjgl:${module}:${lwjglVersion}:natives-${arch}") { transitive = false }
+            include(nativeLib)
+        }
     }
 
     include(implementation 'redis.clients:jedis:5.1.0')

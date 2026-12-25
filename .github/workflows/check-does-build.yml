@@ -38,6 +38,11 @@ jobs:
           path: delivery/*.cms
           if-no-files-found: error
           retention-days: 3
+      - name: Select the Minecraft 26.4 runtime
+        uses: actions/setup-java@v6.3.0
+        with:
+          distribution: zulu
+          java-version: '25'
       - name: Probe Fabric launch with Mesa software Vulkan
         id: smoke
         run: bash ci/smoke.sh
@@ -52,4 +57,5 @@ jobs:
             logs/smoke.log
             run/logs/latest.log
             run/crash-reports/
+            logs/native-crash.txt
           retention-days: 3

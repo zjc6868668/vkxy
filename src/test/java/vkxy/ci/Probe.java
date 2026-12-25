@@ -20,12 +20,18 @@ import static org.lwjgl.vulkan.VK12.*;
 /** Separate, CI-only Fabric mod. No probe code or resources go into VKXY. */
 public final class Probe implements ClientModInitializer {
     private boolean started;
+    private int settledTicks;
 
     @Override public void onInitializeClient() {
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
-            if (started) return;
+            if (!client.isGameLoadFinished()) return;
+            if (started) {
+                // Allow RenderPearl to retire the deferred frees before normal device close.
+                if (++settledTicks == 30) client.stop();
+                return;
+            }
             started = true;
-            me.cortex.voxy.common.Logger.info("VKXY_SMOKE_CLIENT_STARTED");
+            me.cortex.voxy.common.Logger.info("VKXY_SMOKE_CLIENT_STARTED Java " + Runtime.version());
             try {
                 var paths = FabricLoader.getInstance().getModContainer("voxy").orElseThrow().getOrigin().getPaths();
                 if (paths.size() != 1 || !Files.isSameFile(paths.getFirst(), Path.of("mods/vkxy-mc26.4-vulkan-macos.jar"))) {
@@ -67,7 +73,6 @@ public final class Probe implements ClientModInitializer {
                 }
             }
             me.cortex.voxy.common.Logger.info("VKXY_SMOKE_READBACK_OK");
-            client.stop();
         });
     }
 }

@@ -37,7 +37,7 @@ def verify(path, sha):
         assert meta["custom"]["commit"] == sha
         assert meta["id"] == "voxy"
         assert meta["depends"] == {"minecraft": "=26.4", "fabricloader": ">=0.20.1",
-                                   "java": ">=26", "fabric-api": ">=0.169.3", "sodium": "=0.9.4"}
+                                   "java": ">=25", "fabric-api": ">=0.169.3", "sodium": "=0.9.4"}
         assert meta["breaks"]["iris"] == ["<1.12.5", ">1.12.5"]
         assert meta["accessWidener"] == "voxy.accesswidener"
         assert jar.read(meta["accessWidener"]) == (resources/meta["accessWidener"]).read_bytes()
@@ -51,8 +51,9 @@ def verify(path, sha):
                 assert target in names, target
         classes = [n for n in names if n.startswith("me/cortex/voxy/") and n.endswith(".class")]
         assert "me/cortex/voxy/client/core/vulkan/pipeline/VulkanRenderSystem.class" in classes
+        assert not any(n.startswith("vkxy/ci/") or n.endswith("VulkanShaderCompileTest.class") for n in names)
         for n in classes:
-            assert jar.read(n)[:8] == bytes.fromhex("cafebabe00000046"), n
+            assert jar.read(n)[:8] == bytes.fromhex("cafebabe00000045"), n
         shaders = [p for p in (resources/"assets/voxy/shaders").rglob("*") if p.is_file()]
         assert shaders
         for p in shaders:
