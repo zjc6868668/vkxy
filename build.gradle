@@ -105,7 +105,6 @@ loom {
     runs {
         // Force the Vulkan RenderPearl backend (ignores the in-game preferredGraphicsBackend option)
         client {
-            if (project.hasProperty("vkxySmoke")) vmArg "-Dvkxy.smoke=true"
             programArgs "--graphicsBackend", "vulkan"
         }
         // ./gradlew runTestWorld : launches 26.4, auto joins the voxy_test world, runs automated test & screenshots
@@ -433,5 +432,23 @@ tasks.register("inspectRenderApi") {
             out.write(result.standardError.asBytes.get())
             if (result.result.get().exitValue != 0) logger.warn("Some 26.4 targets were not found. Inspect render-api.txt")
         }
+    }
+}
+
+// Start with just the installed mod and its jar-in-jar dependencies in the CI instance.
+tasks.register("smokeMod", Jar) {
+    dependsOn testClasses
+    archiveFileName = "vkxy-probe.jar"
+    destinationDirectory = layout.buildDirectory.dir("smoke")
+    from(sourceSets.test.output) { include "vkxy/ci/**" }
+    from("ci/fabric.mod.json")
+}
+
+if (project.hasProperty("vkxySmoke")) {
+    ["org.rocksdb:rocksdbjni", "org.lwjgl:lwjgl-zstd", "org.lwjgl:lwjgl-lmdb", "org.tukaani:xz",
+     "redis.clients:jedis", "org.apache.commons:commons-pool2", "org.lz4:lz4-java",
+     "maven.modrinth:lithium", "maven.modrinth:modmenu"].each { dep ->
+        def (g, m) = dep.split(":")
+        configurations.runtimeClasspath.exclude group: g, module: m
     }
 }

@@ -8,8 +8,20 @@ export XDG_RUNTIME_DIR="$(mktemp -d)"
 export SDL_AUDIODRIVER=dummy
 export ALSOFT_DRIVERS=null
 xvfb-run -a vulkaninfo --summary
-# Keep launch verification separate from package verification. A timeout is not a pass.
-timeout --kill-after=10s 240s xvfb-run -a -s "-screen 0 1280x720x24" ./gradlew --no-daemon --stacktrace --console=plain runClient -PvkxySmoke=true
+# Isolate the installed JAR from Loom's development outputs on this disposable runner.
+test "${GITHUB_ACTIONS:-}" = true
+mkdir -p run/mods
+cp vkxy-mc26.4-vulkan-macos.jar build/smoke/vkxy-probe.jar run/mods/
+python3 ci/targets.py > run/targets.txt
+mv build/classes/java/main "$XDG_RUNTIME_DIR/classes"
+mv build/resources/main "$XDG_RUNTIME_DIR/resources"
+trap 'mv "$XDG_RUNTIME_DIR/classes" build/classes/java/main; mv "$XDG_RUNTIME_DIR/resources" build/resources/main' EXIT
+timeout --kill-after=10s 240s xvfb-run -a -s "-screen 0 1280x720x24" ./gradlew --no-daemon --stacktrace --console=plain runClient -PvkxySmoke=true -x compileJava -x processResources
 grep -F 'VKXY_SMOKE_CLIENT_STARTED' run/logs/latest.log
 grep -F 'VKXY_SMOKE_PIPELINES_CREATED' run/logs/latest.log
 grep -F 'Initialized Vulkan backend via VulkanBridge' run/logs/latest.log
+grep -F 'VKXY_SMOKE_JAR_TARGETS' run/logs/latest.log
+grep -F 'VKXY_SMOKE_STORAGE' run/logs/latest.log
+grep -F 'VKXY_SMOKE_READBACK_OK' run/logs/latest.log
+sha256sum --check logs/SHA256SUMS
+cmp vkxy-mc26.4-vulkan-macos.jar run/mods/vkxy-mc26.4-vulkan-macos.jar
